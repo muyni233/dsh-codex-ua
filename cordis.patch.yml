@@ -1,0 +1,4 @@
+- insert:
+    - id: codex-user-agent
+      name: dsh-codex-ua
+      config: {}

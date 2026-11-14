@@ -1,0 +1,29 @@
+{
+  "name": "dsh-codex-ua",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Provider-scoped Codex User-Agent for DSH HTTP inference requests.",
+  "repository": { "type": "git", "url": "git+https://github.com/muyni233/dsh-codex-ua.git" },
+  "engines": { "dsh": "0.2.2-rc.3" },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "transport.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md"],
+  "scripts": { "test": "node --test test/*.test.js" },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0",
+    "undici": "8.11.2"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-settings-models", "@deepseek-ai/dsh-client-locale"]
+    }
+  }
+}
