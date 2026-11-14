@@ -25,6 +25,7 @@ window.__ModuleLoader__.load({
       const card = anchor.closest('li');
       const section = card?.parentElement?.parentElement;
       if (!section) return () => {};
+      const mount = anchor.ownerDocument.createElement('div');
       let current = null;
       let attempt = null;
       const locate = () => {
@@ -54,7 +55,11 @@ window.__ModuleLoader__.load({
           if (current.cancel.disabled) attempt.busy = true;
           else if (attempt.busy) attempt = null; // Native save failed; retain the draft.
         }
-        callbacks.current.seat(next?.body ?? null, next?.cancel.disabled ?? false);
+        if (next && mount.parentElement !== next.body) {
+          // The final native child is the model catalog; keep UA with provider options.
+          next.body.insertBefore(mount, next.body.lastElementChild);
+        } else if (!next) mount.remove();
+        callbacks.current.seat(next ? mount : null, next?.cancel.disabled ?? false);
       };
       const click = event => {
         const button = event.target.closest?.('button');
@@ -76,6 +81,7 @@ window.__ModuleLoader__.load({
         attempt = null;
         observer.disconnect();
         section.removeEventListener('click', click, true);
+        mount.remove();
       };
     }
 
@@ -85,16 +91,14 @@ window.__ModuleLoader__.load({
         ctx.effect(() => ctx.locale.register(NS, {
           en: {
             label: 'Use Codex User-Agent',
-            hint: 'Override this provider’s HTTP inference UA. Apply saves; Cancel discards.',
+            hint: 'Use the Codex User-Agent for this provider’s HTTP inference requests.',
             loading: 'Loading…', unavailable: 'Settings unavailable.', readOnly: 'Settings are read-only.',
-            saving: 'Applying Codex User-Agent…',
             failed: 'Provider settings were saved, but the Codex UA change was not. Edit this provider and apply again.',
           },
           zh: {
             label: '使用 Codex User-Agent',
-            hint: '覆盖此供应商的 HTTP 推理 UA。点击应用保存，取消则放弃修改。',
+            hint: '将此供应商的 HTTP 推理请求标识替换为 Codex User-Agent。',
             loading: '正在加载…', unavailable: '配置暂不可用。', readOnly: '当前配置只读。',
-            saving: '正在应用 Codex User-Agent…',
             failed: '供应商设置已保存，但 Codex UA 修改未保存。请重新编辑此供应商后应用。',
           },
         }));
@@ -120,7 +124,7 @@ window.__ModuleLoader__.load({
           const ready = state.status === 'ready';
           const disabled = !configured || !ready || !state.writable || seat.busy || status === 'saving';
           const message = !ready ? state.status === 'loading' ? 'loading' : 'unavailable'
-            : !state.writable ? 'readOnly' : status;
+            : !state.writable ? 'readOnly' : status === 'failed' ? 'failed' : '';
 
           async function persist(value) {
             if (!value || pending.current) return;
@@ -174,10 +178,9 @@ window.__ModuleLoader__.load({
           return h(React.Fragment, null,
             h('span', { ref: anchor, hidden: true }, h('style', null, styles)),
             seat.body && createPortal(field, seat.body),
-            !seat.body && status && h('p', {
-              role: status === 'failed' ? 'alert' : 'status',
-              className: `codex-ua-note${status === 'failed' ? ' codex-ua-error' : ''}`,
-            }, t(status)));
+            !seat.body && status === 'failed' && h('p', {
+              role: 'alert', className: 'codex-ua-note codex-ua-error',
+            }, t('failed')));
         }
 
         ctx.effect(() => ctx.configForms.whileServed([NS], () =>
