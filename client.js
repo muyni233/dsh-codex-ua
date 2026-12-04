@@ -5,6 +5,8 @@ window.__ModuleLoader__.load({
     const { createPortal } = require('react-dom');
     const h = React.createElement;
     const NS = 'codex-user-agent'; // Stable settings ID preserves existing provider choices.
+    const CARD = 'settings.models.provider-card';
+    const COMPOSE = Symbol.for('dsh-codex-ua.provider-card');
     const styles = `
       .codex-ua-field { display: flex; flex-direction: column; gap: 6px; }
       .codex-ua-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -13,30 +15,33 @@ window.__ModuleLoader__.load({
       .codex-ua-error { color: var(--dsw-alias-state-error-primary); }
       .codex-ua-switch { position: relative; flex: none; box-sizing: border-box; width: 40px; height: 24px; padding: 4px; border: 0; border-radius: 12px; background: var(--dsw-alias-state-idle-primary); cursor: pointer; }
       .codex-ua-switch[aria-checked="true"] { background: var(--dsw-alias-brand-primary); }
-      .codex-ua-switch::after { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base)); }
+      .codex-ua-switch::after { content: ''; display: block; width: 16px; height: 16px; border-radius: 50%; background: var(--dsw-alias-switch-thumb); }
       .codex-ua-switch[aria-checked="true"]::after { transform: translateX(16px); }
       .codex-ua-switch:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 3px; }
       .codex-ua-switch:disabled { opacity: .4; cursor: default; }
     `;
 
-    // Compatibility seam for DSH 0.2.2-rc.3. Only our React portal is inserted;
-    // no host nodes, click handlers, React internals, or CSS-module names are patched.
+    // DSH 0.2.2-rc.5's saved provider row renders ProviderEditor as a direct
+    // child. Bind only to its native fold and footer; nested model/extension
+    // controls are not an editor. The slot, not the DOM, supplies the route ID.
     function observeEditor(anchor, callbacks) {
-      const card = anchor.closest('li');
+      const card = anchor?.closest(`[data-slot="${CARD}"]`)?.parentElement;
       const section = card?.parentElement?.parentElement;
-      if (!section) return () => {};
+      if (card?.tagName !== 'LI' || !section) return () => {};
       const mount = anchor.ownerDocument.createElement('div');
       let current = null;
       let attempt = null;
       const locate = () => {
-        const details = card.querySelector('details');
-        const body = details?.querySelector(':scope > div');
+        const candidates = card.querySelectorAll(':scope > div:not([data-slot]) > details');
+        if (candidates.length !== 1) return null;
+        const details = candidates[0];
+        const body = details?.querySelector(':scope > summary + div');
+        const catalog = body?.lastElementChild;
         const editor = details?.parentElement;
-        const footer = editor?.lastElementChild;
-        const buttons = footer ? [...footer.children] : [];
-        if (!body || details.firstElementChild?.tagName !== 'SUMMARY' || buttons.length !== 2
-          || buttons.some(button => button.tagName !== 'BUTTON')) return null;
-        return { body, editor, cancel: buttons[0], apply: buttons[1] };
+        const buttons = editor?.lastElementChild ? [...editor.lastElementChild.children] : [];
+        if (!catalog?.matches('section[aria-label]') || buttons.length !== 2
+          || buttons.some(button => !button.matches('button[type="button"]'))) return null;
+        return { body, catalog, editor, cancel: buttons[0], apply: buttons[1] };
       };
       const scan = () => {
         if (!card.isConnected) return;
@@ -56,8 +61,7 @@ window.__ModuleLoader__.load({
           else if (attempt.busy) attempt = null; // Native save failed; retain the draft.
         }
         if (next && mount.parentElement !== next.body) {
-          // The final native child is the model catalog; keep UA with provider options.
-          next.body.insertBefore(mount, next.body.lastElementChild);
+          next.body.insertBefore(mount, next.catalog);
         } else if (!next) mount.remove();
         callbacks.current.seat(next ? mount : null, next?.cancel.disabled ?? false);
       };
@@ -93,12 +97,14 @@ window.__ModuleLoader__.load({
             label: 'Use Codex User-Agent',
             hint: 'Use the Codex User-Agent for this provider’s HTTP inference requests.',
             loading: 'Loading…', unavailable: 'Settings unavailable.', readOnly: 'Settings are read-only.',
+            createFirst: 'Save the new provider first, then edit it to enable Codex User-Agent.',
             failed: 'Provider settings were saved, but the Codex UA change was not. Edit this provider and apply again.',
           },
           zh: {
             label: '使用 Codex User-Agent',
             hint: '将此供应商的 HTTP 推理请求标识替换为 Codex User-Agent。',
             loading: '正在加载…', unavailable: '配置暂不可用。', readOnly: '当前配置只读。',
+            createFirst: '新供应商请先保存，再编辑以启用 Codex User-Agent。',
             failed: '供应商设置已保存，但 Codex UA 修改未保存。请重新编辑此供应商后应用。',
           },
         }));
@@ -124,7 +130,7 @@ window.__ModuleLoader__.load({
           const ready = state.status === 'ready';
           const disabled = !configured || !ready || !state.writable || seat.busy || status === 'saving';
           const message = !ready ? state.status === 'loading' ? 'loading' : 'unavailable'
-            : !state.writable ? 'readOnly' : status === 'failed' ? 'failed' : '';
+            : !state.writable ? 'readOnly' : '';
 
           async function persist(value) {
             if (!value || pending.current) return;
@@ -171,22 +177,23 @@ window.__ModuleLoader__.load({
               })),
             h('p', { id: `${id}-hint`, className: 'codex-ua-note' }, t('hint')),
             checked && h('p', { className: 'codex-ua-note' }, state.value?.userAgent),
-            message && h('p', {
-              role: status === 'failed' ? 'alert' : 'status',
-              className: `codex-ua-note${status === 'failed' ? ' codex-ua-error' : ''}`,
-            }, t(message)));
+            message && h('p', { role: 'status', className: 'codex-ua-note' }, t(message)));
           return h(React.Fragment, null,
             h('span', { ref: anchor, hidden: true }, h('style', null, styles)),
             seat.body && createPortal(field, seat.body),
-            !seat.body && status === 'failed' && h('p', {
+            !configured && h('p', { role: 'status', className: 'codex-ua-note' }, t('createFirst')),
+            status === 'failed' && h('p', {
               role: 'alert', className: 'codex-ua-note codex-ua-error',
             }, t('failed')));
         }
 
+        const providerCard = props => h(ProviderSwitch, { ...props, key: props.provider.provider });
+        // The Azure plugin can compose this plain component in the keyed slot.
+        providerCard[COMPOSE] = true;
         ctx.effect(() => ctx.configForms.whileServed([NS], () =>
-          ctx.slots.inject('settings.models.provider-card', () => ctx.slots.register({
-            name: 'settings.models.provider-card', key: 'llm-pi-ai',
-          }, props => h(ProviderSwitch, { ...props, key: props.provider.provider })))));
+          ctx.slots.inject(CARD, () => ctx.slots.register({
+            name: CARD, key: 'llm-pi-ai',
+          }, providerCard))));
       },
     };
   },

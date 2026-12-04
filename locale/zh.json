@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-codex-ua",
-    "description": "按供应商覆盖 HTTP 推理请求的 Codex User-Agent。进入设置 → 模型 → 编辑 → 自定义设置，使用原有应用和取消按钮，默认关闭。通过限定版本的 UI 兼容桥接将控件嵌入原生编辑器，不修改 DSH 或 React 私有状态。供应商保存成功后再保存 UA；独立写入失败会提示，不回滚供应商配置。支持经全局 Undici 发出的 pi-ai 推理，不覆盖模型发现、WebSocket 或自带 dispatcher 的传输。"
+    "description": "按供应商覆盖 HTTP 推理请求的 Codex User-Agent。进入设置 → 模型 → 编辑 → 自定义设置，使用原有应用和取消按钮，默认关闭。通过限定版本的 UI 兼容桥接将控件嵌入原生编辑器，不修改 DSH 或 React 私有状态。供应商保存成功后再保存 UA；独立写入失败会提示，不回滚供应商配置。支持经全局 Undici 发出的 pi-ai 推理，不覆盖模型发现、WebSocket 或自带 dispatcher 的传输。仅由用户配置，不向模型注册工具。适配 DSH 0.2.2-rc.5。"
   }
 }

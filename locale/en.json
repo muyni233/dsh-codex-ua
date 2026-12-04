@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-codex-ua",
-    "description": "Per-provider Codex User-Agent for HTTP inference. Open Settings → Models → Edit → Customized settings; use the existing Apply and Cancel buttons. Off by default. A version-pinned UI compatibility bridge inserts the control into the native editor without patching DSH or React internals. UA is saved after the provider editor succeeds; a separate UA write failure is reported, not rolled back. Covers pi-ai through global Undici; excludes model discovery, WebSockets and private dispatchers."
+    "description": "Per-provider Codex User-Agent for HTTP inference. Open Settings → Models → Edit → Customized settings; use the existing Apply and Cancel buttons. Off by default. A version-pinned UI compatibility bridge inserts the control into the native editor without patching DSH or React internals. UA is saved after the provider editor succeeds; a separate UA write failure is reported, not rolled back. Covers pi-ai through global Undici; excludes model discovery, WebSockets and private dispatchers. User-configured only; no model-callable tools. Requires DSH 0.2.2-rc.5."
   }
 }

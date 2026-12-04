@@ -2,6 +2,7 @@
 // Uses the shipped pi-ai adapter and SDKs, but only synthetic local endpoints/credentials.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { createServer } from 'node:http';
@@ -9,7 +10,14 @@ import { once } from 'node:events';
 import { createTransport } from '../transport.js';
 import { DEFAULT_USER_AGENT } from '../index.js';
 
+if (!process.env.DSH_INSTALL_DIR || !process.versions.electron) throw new Error('Use the installed DSH Electron runtime, with DSH_INSTALL_DIR set.');
 const requireFromDsh = createRequire(join(process.env.DSH_INSTALL_DIR, 'package.json'));
+const { version: dshVersion } = requireFromDsh('./package.json');
+const { evaluatePluginCompatibility } = await import(pathToFileURL(requireFromDsh.resolve('@deepseek-ai/dsh-app-boot')));
+const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+assert.equal(evaluatePluginCompatibility(manifest, {}, dshVersion), undefined,
+  `DSH ${dshVersion} must accept ${manifest.name}@${manifest.version} without an exemption`);
+console.log(`PASS DSH ${dshVersion} accepts ${manifest.name}@${manifest.version} without an exemption`);
 const pi = await import(pathToFileURL(requireFromDsh.resolve('@deepseek-ai/dsh-llm-pi-ai')));
 const requests = [];
 const server = createServer(async (req, res) => {
