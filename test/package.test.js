@@ -52,5 +52,6 @@ test('client bundle keeps its own ID, compose marker and native switch semantics
   assert.match(client, /form\.mutate\(/);
   assert.doesNotMatch(client, /require\(['"]@deepseek-ai\/dsh-client/);
   assert.doesNotMatch(client, /(?:document\.body|__reactFiber|__reactProps|\._core|localStorage)/);
-  assert.ok(read('README.md').startsWith('[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)'));
+  const readme = read('README.md').replace(/\r\n/g, '\n');
+  assert.ok(readme.startsWith('# ![](icon.svg) dsh-codex-ua\n\n[![](https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white)](https://github.com/deepseek-ai/deepseek-harness)'));
 });
