@@ -12,7 +12,7 @@ export function withUserAgent(headers, userAgent) {
   }
   const result = [];
   for (const [name, value] of pairs) {
-    if (name.toLowerCase() === 'user-agent' || value === undefined) continue;
+    if (String(name).toLowerCase() === 'user-agent' || value === undefined) continue;
     for (const item of Array.isArray(value) ? value : [value]) result.push(name, item);
   }
   return [...result, 'user-agent', userAgent];
@@ -32,9 +32,11 @@ export function createTransport(readConfig) {
         const call = scope.getStore();
         const target = call?.target;
         if (!active || !target || options.method !== 'POST') return dispatch(options, handler);
-        if (new URL(options.origin).origin !== target.origin) return dispatch(options, handler);
+        try {
+          if (new URL(options.origin).origin !== target.origin) return dispatch(options, handler);
+        } catch { return dispatch(options, handler); }
         const path = options.path.split('?')[0];
-        const prefix = target.pathname.replace(/\/$/, '');
+        const prefix = target.pathname.replace(/\/+$/, '');
         if (path !== prefix && !path.startsWith(`${prefix}/`)) return dispatch(options, handler);
         return dispatch({ ...options, headers: withUserAgent(options.headers, call.userAgent) }, handler);
       });
@@ -50,12 +52,15 @@ export function createTransport(readConfig) {
 
     prepare(request) {
       const call = scope.getStore();
-      if (call?.enabled && call.provider === request.provider) call.target = new URL(request.baseURL);
+      if (call?.enabled && call.provider === request.provider) {
+        try { call.target = new URL(request.baseURL); }
+        catch { throw new Error('Codex UA received an invalid provider endpoint.'); }
+      }
     },
 
     stream(options, next) {
       const { providers, userAgent } = readConfig();
-      const call = { provider: options.provider, enabled: providers[options.provider] === true, userAgent };
+      const call = { provider: options.provider, enabled: providers?.[options.provider] === true, userAgent };
       // An async generator does its work in next()/return()/throw(), not at construction.
       // Bind all three operations, including disabled nested calls, to their own scope.
       return {

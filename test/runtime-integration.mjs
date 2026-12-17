@@ -46,6 +46,7 @@ const registryHandle = Object.assign(() => {}, { replace() {} });
 const fakeCredential = { resolve: async () => ({ value: 'fixture-not-a-secret' }) };
 const ctx = {
   fiber: { entry: { options: { id: 'llm-pi-ai' } } },
+  reflect: { provide() {} },
   inject() {}, on() {},
   get: name => name === 'credentials' ? fakeCredential : undefined,
   logger: { warn() {}, debug() {}, error() {} },

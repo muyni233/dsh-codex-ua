@@ -21,27 +21,33 @@ window.__ModuleLoader__.load({
       .codex-ua-switch:disabled { opacity: .4; cursor: default; }
     `;
 
-    // DSH 0.2.2-rc.5's saved provider row renders ProviderEditor as a direct
-    // child. Bind only to its native fold and footer; nested model/extension
-    // controls are not an editor. The slot, not the DOM, supplies the route ID.
+    // DSH ^0.3.0-rc.3's saved provider row renders ProviderEditor as a direct
+    // child with two FoldSection elements (Models, Customized settings) and an
+    // EditorFooter. Bind only to its native customized fold and footer; nested
+    // model/extension controls are not an editor. The slot supplies the route ID.
     function observeEditor(anchor, callbacks) {
       const card = anchor?.closest(`[data-slot="${CARD}"]`)?.parentElement;
       const section = card?.parentElement?.parentElement;
       if (card?.tagName !== 'LI' || !section) return () => {};
       const mount = anchor.ownerDocument.createElement('div');
+      mount.dataset.codexUserAgent = '';
       let current = null;
       let attempt = null;
       const locate = () => {
-        const candidates = card.querySelectorAll(':scope > div:not([data-slot]) > details');
-        if (candidates.length !== 1) return null;
-        const details = candidates[0];
-        const body = details?.querySelector(':scope > summary + div');
-        const catalog = body?.lastElementChild;
-        const editor = details?.parentElement;
-        const buttons = editor?.lastElementChild ? [...editor.lastElementChild.children] : [];
-        if (!catalog?.matches('section[aria-label]') || buttons.length !== 2
-          || buttons.some(button => !button.matches('button[type="button"]'))) return null;
-        return { body, catalog, editor, cancel: buttons[0], apply: buttons[1] };
+        const editors = [...card.querySelectorAll(':scope > div:not([data-slot])')].filter(el =>
+          el.querySelectorAll(':scope > section[aria-label]').length === 2);
+        if (editors.length !== 1) return null;
+        const editor = editors[0];
+        const customized = editor.querySelectorAll(':scope > section[aria-label]')[1];
+        const toggle = customized?.querySelector(':scope > div > button[type="button"][aria-expanded][aria-controls]');
+        const bodyId = toggle?.getAttribute('aria-controls');
+        const body = bodyId ? customized.lastElementChild : null;
+        if (!body || body.tagName !== 'DIV' || body.id !== bodyId) return null;
+        const footer = editor.lastElementChild;
+        const actions = footer?.tagName === 'DIV' ? footer.lastElementChild : null;
+        const buttons = actions?.tagName === 'DIV' ? [...actions.children] : [];
+        if (buttons.length !== 2 || buttons.some(button => !button.matches('button[type="button"]'))) return null;
+        return { body, editor, cancel: buttons[0], apply: buttons[1] };
       };
       const scan = () => {
         if (!card.isConnected) return;
@@ -61,7 +67,7 @@ window.__ModuleLoader__.load({
           else if (attempt.busy) attempt = null; // Native save failed; retain the draft.
         }
         if (next && mount.parentElement !== next.body) {
-          next.body.insertBefore(mount, next.catalog);
+          next.body.appendChild(mount);
         } else if (!next) mount.remove();
         callbacks.current.seat(next ? mount : null, next?.cancel.disabled ?? false);
       };
@@ -123,6 +129,7 @@ window.__ModuleLoader__.load({
           const [status, setStatus] = React.useState('');
           const anchor = React.useRef(null);
           const pending = React.useRef(false);
+          const mounted = React.useRef(true);
           const callbacks = React.useRef({});
           const id = React.useId();
           const enabled = state.value?.providers?.[provider.provider] === true;
@@ -141,11 +148,15 @@ window.__ModuleLoader__.load({
                 { op: 'set', path: ['providers', provider.provider], value: value.enabled },
               ], value.revision);
               if (!saved) throw new Error('Settings write refused');
-              setDraft(null);
-              setStatus('');
+              if (mounted.current) {
+                setDraft(null);
+                setStatus('');
+              }
             } catch {
-              setDraft({ ...value, revision: form.getSnapshot().revision });
-              setStatus('failed');
+              if (mounted.current) {
+                setDraft({ ...value, revision: form.getSnapshot().revision });
+                setStatus('failed');
+              }
             } finally {
               pending.current = false;
             }
@@ -160,7 +171,11 @@ window.__ModuleLoader__.load({
             discard: () => { if (!pending.current) { setDraft(null); setStatus(''); } },
             seat: (body, busy) => setSeat(current => current.body === body && current.busy === busy ? current : { body, busy }),
           };
-          React.useLayoutEffect(() => observeEditor(anchor.current, callbacks), []);
+          React.useLayoutEffect(() => {
+            mounted.current = true;
+            const dispose = observeEditor(anchor.current, callbacks);
+            return () => { mounted.current = false; dispose(); };
+          }, []);
 
           const field = h('div', { className: 'codex-ua-field' },
             h('div', { className: 'codex-ua-row' },
@@ -181,7 +196,7 @@ window.__ModuleLoader__.load({
           return h(React.Fragment, null,
             h('span', { ref: anchor, hidden: true }, h('style', null, styles)),
             seat.body && createPortal(field, seat.body),
-            !configured && h('p', { role: 'status', className: 'codex-ua-note' }, t('createFirst')),
+            !configured && !seat.body && h('p', { role: 'status', className: 'codex-ua-note' }, t('createFirst')),
             status === 'failed' && h('p', {
               role: 'alert', className: 'codex-ua-note codex-ua-error',
             }, t('failed')));

@@ -26,12 +26,13 @@ github:muyni233/dsh-codex-ua
 - **保存**：供应商编辑器成功后再写入 UA 配置。两者不是原子事务；UA 写入失败会明确提示，并保留重试草稿。
 - **范围**：支持 pi-ai 的标准 OpenAI Chat Completions / Responses、Anthropic Messages、Gemini HTTP 请求；不覆盖模型发现、WebSocket、官方 DeepSeek 独立适配器或自带 dispatcher 的传输。自定义中间件在同一请求域与 endpoint 范围内的其他 POST 也会匹配。
 
-> 适配 **DSH 0.2.2-rc.5**，锁定 **Undici 8.11.2**。原生编辑器结构变化时不回退到卡片外显示；升级 DSH 后需重新验证。UA 只改变请求标识，不提供 Codex 授权。
+> 适配 **DSH ^0.3.0-rc.3**，依赖 **Undici ~8.12.4**。原生编辑器结构变化时不回退到卡片外显示；升级 DSH 后需重新验证。UA 只改变请求标识，不提供 Codex 授权。
 
 ## 开发
 
 ```sh
 pnpm install --frozen-lockfile --ignore-scripts
+pnpm run check
 pnpm test
 ```
 
